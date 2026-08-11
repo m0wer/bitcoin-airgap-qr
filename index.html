@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'">
+    <title>Bitcoin Airgap QR Workbench</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="src/app.js"></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <div>
+        <h1>Bitcoin Airgap QR Workbench</h1>
+        <p class="warning">Development utility. Do not use QR generation with real funds. Scanner data is sensitive public transaction metadata.</p>
+      </div>
+      <div class="header-actions">
+        <label class="network-picker" for="display-network">
+          <span>Address display (display-only)</span>
+          <select id="display-network" aria-describedby="display-network-note">
+            <option value="mainnet">Mainnet</option>
+            <option value="testnet">Testnet</option>
+            <option value="signet">Signet</option>
+            <option value="regtest">Regtest</option>
+          </select>
+        </label>
+        <span id="display-network-note" class="network-note">Scripts do not identify a network.</span>
+        <nav class="view-tabs" aria-label="Workbench view" role="tablist">
+          <button id="render-tab" type="button" role="tab" aria-selected="true" aria-controls="render-view">Render</button>
+          <button id="scan-tab" type="button" role="tab" aria-selected="false" aria-controls="scan-view">Scan</button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section id="render-view" role="tabpanel" aria-labelledby="render-tab">
+        <div class="workspace render-layout">
+          <section class="tool" aria-labelledby="render-input-heading">
+            <div class="tool-heading"><h2 id="render-input-heading">Payload</h2><button id="render-clear" type="button" class="quiet">Clear</button></div>
+            <label for="render-input">PSBT Base64 or hex, or text for a static QR</label>
+            <textarea id="render-input" rows="9" spellcheck="false" autocomplete="off"></textarea>
+            <div class="input-row">
+              <label class="file-button" for="render-file">Import .psbt<input id="render-file" type="file" accept=".psbt,application/octet-stream"></label>
+              <span id="render-input-status" class="status" aria-live="polite">No payload loaded</span>
+            </div>
+            <fieldset>
+              <legend>QR format</legend>
+              <div class="segmented" role="tablist" aria-label="QR format">
+                <button type="button" data-render-format="static" role="tab" aria-selected="true">Static</button>
+                <button type="button" data-render-format="ur2" role="tab" aria-selected="false">UR2</button>
+                <button type="button" data-render-format="bbqr" role="tab" aria-selected="false">BBQR</button>
+              </div>
+            </fieldset>
+            <div id="static-options" class="options-row">
+              <label>Byte encoding<select id="static-encoding"><option value="base64">Base64</option><option value="hex">Hex</option></select></label>
+              <span class="hint">Text remains direct text.</span>
+            </div>
+            <div id="ur2-options" class="options-row" hidden>
+              <label>Type<select id="ur2-type"><option value="psbt">psbt</option><option value="crypto-psbt">crypto-psbt</option></select></label>
+              <label>Fragment length<input id="ur2-fragment" type="number" min="10" max="4096" value="250"></label>
+            </div>
+            <div id="bbqr-options" class="options-row" hidden>
+              <label>Encoding<select id="bbqr-encoding"><option value="2">Base32</option><option value="H">Hex</option></select></label>
+              <label>Frame size<input id="bbqr-size" type="number" min="16" max="2000" value="400"></label>
+            </div>
+            <div class="command-row"><button id="render-generate" type="button" class="primary">Generate QR</button></div>
+          </section>
+
+          <section class="tool qr-tool" aria-labelledby="render-qr-heading">
+            <div class="tool-heading"><h2 id="render-qr-heading">QR output</h2><span id="render-qr-meta" class="status">Awaiting payload</span></div>
+            <div class="qr-stage"><canvas id="render-canvas" aria-label="Generated QR code"></canvas></div>
+            <div class="frame-controls">
+              <button id="frame-previous" type="button" aria-label="Previous QR frame">Previous</button>
+              <button id="frame-play" type="button">Play</button>
+              <button id="frame-next" type="button" aria-label="Next QR frame">Next</button>
+              <label>Interval <input id="frame-interval" type="number" min="150" max="1500" step="50" value="400"> ms</label>
+              <output id="frame-count">Frame 0 / 0</output>
+            </div>
+            <div class="command-row"><button id="frame-copy" type="button">Copy current frame</button><button id="render-download-base64" type="button" disabled>Download Base64 PSBT</button><button id="render-download-binary" type="button" disabled>Download binary PSBT</button></div>
+          </section>
+
+          <section class="tool summary" aria-labelledby="render-summary-heading">
+            <div class="tool-heading"><h2 id="render-summary-heading">PSBT inspection</h2></div>
+            <div id="render-summary" class="empty">Load a PSBT to inspect transaction metadata.</div>
+          </section>
+        </div>
+      </section>
+
+      <section id="scan-view" role="tabpanel" aria-labelledby="scan-tab" hidden>
+        <div class="workspace scan-layout">
+          <section class="tool camera-tool" aria-labelledby="camera-heading">
+            <div class="tool-heading"><h2 id="camera-heading">Camera</h2><span id="scanner-backend" class="status">Backend: unavailable</span></div>
+            <div class="camera-stage"><video id="camera-video" autoplay muted playsinline aria-label="Camera QR preview"></video><canvas id="scan-overlay" aria-hidden="true"></canvas></div>
+            <div class="camera-controls">
+              <label>Camera <select id="camera-select" disabled><option value="">Start camera to select</option></select></label>
+              <button id="camera-start" type="button" class="primary">Start camera</button>
+              <button id="camera-stop" type="button" disabled>Stop</button>
+              <label class="file-button" for="scan-image">Import image<input id="scan-image" type="file" accept="image/*"></label>
+            </div>
+          </section>
+
+          <section class="tool scan-status" aria-labelledby="scan-status-heading">
+            <div class="tool-heading"><h2 id="scan-status-heading">Receive status</h2><button id="scan-reset" type="button" class="quiet">Reset / Clear</button></div>
+            <div class="status-line"><span id="scan-protocol" class="badge">Waiting</span><span id="scan-last-frame" class="status" aria-live="polite">No frame received</span></div>
+            <progress id="scan-progress" max="1" value="0">0%</progress>
+            <div id="scan-progress-label" class="progress-label">0 / 0 frames</div>
+            <div id="scan-result" class="empty">Point the camera at a QR code or import a local image.</div>
+            <div class="command-row"><button id="scan-copy" type="button" disabled>Copy payload</button><button id="scan-download-base64" type="button" disabled>Download Base64 PSBT</button><button id="scan-download-binary" type="button" disabled>Download binary PSBT</button></div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
