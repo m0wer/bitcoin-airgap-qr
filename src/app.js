@@ -4,6 +4,7 @@ import { UR2Encoder, UR2Decoder } from "./formats/ur2.js";
 import { inspectPSBT } from "./bitcoin/psbt.js";
 import { bytesToBase64 } from "./lib/bytes.js";
 import { renderQr, CameraQrScanner, decodeQrImage } from "./qr/index.js";
+import { shouldResetCompletedScan } from "./scan-session.js";
 
 const $ = (id) => document.getElementById(id);
 const displayNetwork = $("display-network");
@@ -604,10 +605,11 @@ function receiveBbqr(text, session) {
 function receiveDecoded(result) {
   const text = result?.text;
   if (typeof text !== "string" || !text) return;
-  drawOverlay(result.points);
   if (result.source) scan.backend.textContent = `Backend: ${result.source === "jsqr" ? "local jsQR" : "BarcodeDetector"}`;
-  if (scanState.complete) return;
   const protocol = protocolFor(text);
+  if (shouldResetCompletedScan(scanState, text, protocol)) resetScan();
+  drawOverlay(result.points);
+  if (scanState.complete) return;
   if (protocol === "Unsupported UR") {
     scanState.protocol = protocol;
     message(scan.last, "This UR type is not a PSBT. Reset before scanning another protocol.", "error");

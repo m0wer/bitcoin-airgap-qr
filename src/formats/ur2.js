@@ -91,6 +91,18 @@ export class UR2Decoder {
     return this.expected === 0 ? 0 : Math.min(0.99, this.received / (this.expected * 1.75));
   }
 
+  isPartOfCurrentMessage(frame) {
+    if (!this.fountain.metadata) return false;
+    try {
+      const parsed = parseFrame(frame, this.limits.maxFrameLength);
+      if (!parsed.multipart || parsed.type !== this._type) return false;
+      const part = decodeFountainPart(decodeMinimal(parsed.body));
+      return part.seqNum === parsed.seqNum && part.seqLen === parsed.seqLen && this.fountain.validate(part);
+    } catch {
+      return false;
+    }
+  }
+
   receivePart(frame) {
     try {
       if (this.complete || this.frames >= this.limits.maxFrames) return false;

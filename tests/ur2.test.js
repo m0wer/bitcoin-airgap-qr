@@ -78,6 +78,24 @@ test('multipart fountain recovers from out-of-order simple and mixed frames', ()
   assert.deepEqual(decoder.bytes, bytes);
 });
 
+test('decoder identifies additional frames from its current multipart message', () => {
+  const bytes = Uint8Array.from({ length: 192 }, (_, index) => (index * 37 + 11) & 0xff);
+  bytes.set([0x70, 0x73, 0x62, 0x74, 0xff]);
+  const encoder = new UR2Encoder(bytes, { maxFragmentLength: 30 });
+  const decoder = new UR2Decoder();
+  for (let index = 0; index < encoder.sequenceLength; index += 1) {
+    assert.equal(decoder.receivePart(encoder.nextPart()), true);
+  }
+  assert.equal(decoder.complete, true);
+  assert.equal(decoder.isPartOfCurrentMessage(encoder.nextPart()), true);
+
+  const otherBytes = bytes.slice();
+  otherBytes[5] ^= 0xff;
+  const other = new UR2Encoder(otherBytes, { maxFragmentLength: 30 });
+  assert.equal(decoder.isPartOfCurrentMessage(other.nextPart()), false);
+  assert.equal(decoder.isPartOfCurrentMessage('not-a-ur'), false);
+});
+
 test('decoder rejects incompatible types, metadata, malformed frames, and bounded input', () => {
   const bytes = Uint8Array.from({ length: 100 }, (_, index) => index);
   bytes.set([0x70, 0x73, 0x62, 0x74, 0xff]);
