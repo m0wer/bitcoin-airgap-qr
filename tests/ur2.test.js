@@ -139,3 +139,47 @@ test('decoder rejects a reassembled message whose CRC32 does not match its metad
   assert.match(decoder.lastError.message, /checksum/);
   assert.equal(decoder.complete, false);
 });
+
+test('decoder bounds retained mixed fountain state', () => {
+  const seqLen = 16;
+  const checksum = 0x12345678;
+  const chooser = new FragmentChooser(seqLen, checksum);
+  const mixedParts = [];
+  const keys = new Set();
+  for (let seqNum = seqLen + 1; mixedParts.length < 3; seqNum += 1) {
+    const indexes = chooser.choose(seqNum);
+    const key = [...indexes].sort((a, b) => a - b).join(',');
+    if (indexes.size === 2 && !keys.has(key)) {
+      keys.add(key);
+      mixedParts.push({ seqNum, seqLen, messageLen: seqLen, checksum, data: Uint8Array.of(seqNum) });
+    }
+  }
+
+  const decoder = new UR2Decoder({ maxMixedParts: 2, maxMixedIndexes: 100 });
+  for (const part of mixedParts.slice(0, 2)) {
+    const frame = `ur:psbt/${part.seqNum}-${part.seqLen}/${encodeMinimal(encodeFountainPart(part))}`;
+    assert.equal(decoder.receivePart(frame), true);
+  }
+  const overflowing = mixedParts[2];
+  const frame = `ur:psbt/${overflowing.seqNum}-${overflowing.seqLen}/${encodeMinimal(encodeFountainPart(overflowing))}`;
+  assert.equal(decoder.receivePart(frame), false);
+  assert.match(decoder.lastError.message, /state limit/);
+  assert.equal(decoder.fountain.mixed.size, 2);
+  assert.equal(decoder.fountain.mixedIndexes, 4);
+});
+
+test('decoder rejects a high-degree part before retaining excessive indexes', () => {
+  const seqLen = 64;
+  const checksum = 0x87654321;
+  const chooser = new FragmentChooser(seqLen, checksum);
+  let seqNum = seqLen + 1;
+  while (chooser.choose(seqNum).size <= 8) seqNum += 1;
+  const part = { seqNum, seqLen, messageLen: seqLen, checksum, data: Uint8Array.of(0) };
+  const frame = `ur:psbt/${seqNum}-${seqLen}/${encodeMinimal(encodeFountainPart(part))}`;
+  const decoder = new UR2Decoder({ maxMixedIndexes: 8 });
+
+  assert.equal(decoder.receivePart(frame), false);
+  assert.match(decoder.lastError.message, /state limit/);
+  assert.equal(decoder.fountain.mixed.size, 0);
+  assert.equal(decoder.fountain.mixedIndexes, 0);
+});

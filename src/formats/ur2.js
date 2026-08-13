@@ -73,7 +73,7 @@ export class UR2Decoder {
     if (type !== undefined) assertType(type);
     this.requiredType = type;
     this.limits = { ...DEFAULT_LIMITS, ...limits };
-    this.fountain = new FountainDecoder();
+    this.fountain = new FountainDecoder(limits);
     this._type = null;
     this._bytes = null;
     this.lastError = null;
@@ -125,7 +125,7 @@ export class UR2Decoder {
       if (part.seqLen > this.limits.maxSequenceLength || part.messageLen > this.limits.maxMessageLength || part.data.length > this.limits.maxFragmentLength) throw new Error('Fountain part exceeds decoder limit');
       if (part.messageLen > part.seqLen * part.data.length) throw new Error('Invalid fountain dimensions');
       if (!this.fountain.metadata && part.data.length !== Math.ceil(part.messageLen / part.seqLen)) throw new Error('Invalid fountain dimensions');
-      if (!this.fountain.receive(part)) throw new Error('Inconsistent fountain part');
+      if (!this.fountain.receive(part)) throw this.fountain.lastError ?? new Error('Inconsistent fountain part');
       this._type = parsed.type;
       if (this.fountain.lastReceiveChanged) this.frames += 1;
       if (this.fountain.result) {

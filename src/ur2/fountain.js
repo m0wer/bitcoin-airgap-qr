@@ -122,13 +122,19 @@ export class FountainEncoder {
 }
 
 export class FountainDecoder {
-  constructor() {
+  constructor({ maxMixedParts = 1024, maxMixedIndexes = 65536 } = {}) {
+    if (!Number.isInteger(maxMixedParts) || maxMixedParts < 0) throw new RangeError('maxMixedParts must be a non-negative integer');
+    if (!Number.isInteger(maxMixedIndexes) || maxMixedIndexes < 0) throw new RangeError('maxMixedIndexes must be a non-negative integer');
+    this.maxMixedParts = maxMixedParts;
+    this.maxMixedIndexes = maxMixedIndexes;
     this.metadata = null;
     this.simple = new Map();
     this.mixed = new Map();
+    this.mixedIndexes = 0;
     this.received = new Set();
     this.result = null;
     this.failed = false;
+    this.lastError = null;
     this.processed = 0;
     this.lastReceiveChanged = false;
   }
@@ -153,6 +159,7 @@ export class FountainDecoder {
     while (queue.length) {
       const candidate = queue.shift();
       this.process(candidate, queue);
+      if (this.failed) return false;
     }
     this.lastReceiveChanged = this.received.size + this.mixed.size > before;
     if (this.lastReceiveChanged) this.processed += 1;
@@ -160,12 +167,29 @@ export class FountainDecoder {
   }
 
   reduce(candidate, other) {
-    let includes = true;
-    for (const index of other.indexes) if (!candidate.indexes.has(index)) includes = false;
-    if (!includes || candidate.indexes.size === other.indexes.size) return candidate;
+    if (candidate.indexes.size <= other.indexes.size) return candidate;
+    for (const index of other.indexes) if (!candidate.indexes.has(index)) return candidate;
     const indexes = new Set(candidate.indexes);
     for (const index of other.indexes) indexes.delete(index);
     return { indexes, data: xor(candidate.data, other.data) };
+  }
+
+  clearMixed() {
+    this.mixed.clear();
+    this.mixedIndexes = 0;
+  }
+
+  storeMixed(part) {
+    const key = setKey(part.indexes);
+    if (this.mixed.has(key)) return true;
+    if (this.mixed.size >= this.maxMixedParts || this.mixedIndexes + part.indexes.size > this.maxMixedIndexes) {
+      this.failed = true;
+      this.lastError = new Error('Fountain decoder state limit exceeded');
+      return false;
+    }
+    this.mixed.set(key, part);
+    this.mixedIndexes += part.indexes.size;
+    return true;
   }
 
   process(candidate, queue) {
@@ -182,15 +206,18 @@ export class FountainDecoder {
         for (let fragment = 0; fragment < this.metadata.seqLen; fragment += 1) data.set(this.simple.get(fragment).data, fragment * this.metadata.fragmentLength);
         const message = data.slice(0, this.metadata.messageLen);
         if (crc32(message) === this.metadata.checksum) this.result = message;
-        else this.failed = true;
+        else {
+          this.failed = true;
+          this.lastError = new Error('Invalid fountain message checksum');
+        }
         return;
       }
       const reduced = [];
       for (const mixed of this.mixed.values()) reduced.push(this.reduce(mixed, candidate));
-      this.mixed.clear();
+      this.clearMixed();
       for (const part of reduced) {
         if (part.indexes.size === 1) queue.push(part);
-        else if (part.indexes.size > 1) this.mixed.set(setKey(part.indexes), part);
+        else if (part.indexes.size > 1 && !this.storeMixed(part)) return;
       }
       return;
     }
@@ -198,11 +225,11 @@ export class FountainDecoder {
     if (this.mixed.has(key)) return;
     const reduced = [];
     for (const mixed of this.mixed.values()) reduced.push(this.reduce(mixed, candidate));
-    this.mixed.clear();
+    this.clearMixed();
     for (const part of reduced) {
       if (part.indexes.size === 1) queue.push(part);
-      else if (part.indexes.size > 1) this.mixed.set(setKey(part.indexes), part);
+      else if (part.indexes.size > 1 && !this.storeMixed(part)) return;
     }
-    this.mixed.set(key, candidate);
+    this.storeMixed(candidate);
   }
 }
