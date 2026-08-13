@@ -1,5 +1,5 @@
 /*
- * jsQR 1.3.1, Copyright 2017 Cosmo Wolfe and contributors.
+ * jsQR 1.4.0, Copyright 2017 Cosmo Wolfe and contributors.
  * Licensed under the Apache License, Version 2.0. See LICENSE-jsqr.txt.
  * Upstream source: https://github.com/cozmo/jsQR
  */

@@ -81,8 +81,11 @@ SOFTWARE.
 ## jsQR
 
 - Upstream: https://github.com/cozmo/jsQR
-- Vendored revision: `503ad3e27f92f31e984e72b9d6a1fbce20002c96` (jsQR 1.3.1)
+- Vendored revision: `503ad3e27f92f31e984e72b9d6a1fbce20002c96`
+- Matching distribution: `jsqr@1.4.0` (`dist/jsQR.js` SHA-256: `bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859`)
+- npm tarball integrity: `sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A==`
 - Vendored file: `src/vendor/jsqr.js`
+- Local changes: attribution header added; UMD global assignment adapted to a module-scoped binding; ES module export appended
 - License: Apache-2.0
 
 Copyright 2017 Cosmo Wolfe and contributors.
