@@ -26,4 +26,30 @@ Report security issues privately through the repository's available security-rep
 
 ## Supply Chain Review
 
-The project intentionally vendors QR and protocol-related sources. Review the vendored files, their revisions, and licenses listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) when assessing or updating this project. Verify a local copy and its source provenance before relying on it for sensitive testing.
+The project intentionally vendors QR and protocol-related sources. Review the vendored files, their revisions, checksums, and licenses listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) when assessing or updating this project. Deployment actions are pinned to full commit hashes. Each Pages deployment includes a `SHA256SUMS` manifest covering the shipped files, and the deployment workflow creates a GitHub artifact attestation for that manifest before uploading the Pages artifact.
+
+To verify a signed release and run it locally:
+
+```sh
+git clone https://github.com/m0wer/bitcoin-airgap-qr.git
+cd bitcoin-airgap-qr
+git fetch --tags
+git verify-tag <release-tag>
+git checkout --detach <release-tag>
+git verify-commit HEAD
+npm test
+npm run serve
+```
+
+To verify that a local checkout's deployable files match an attested Pages deployment, download that deployment's manifest, verify its repository and workflow identity, then check every listed file:
+
+```sh
+curl --proto '=https' --tlsv1.2 --fail --remote-name \
+  https://m0wer.github.io/bitcoin-airgap-qr/SHA256SUMS
+gh attestation verify SHA256SUMS \
+  --repo m0wer/bitcoin-airgap-qr \
+  --signer-workflow m0wer/bitcoin-airgap-qr/.github/workflows/pages.yml
+sha256sum --check SHA256SUMS
+```
+
+The attestation identifies the source commit used by the workflow. Confirm that it is the commit you intend to review. A successful manifest check covers only the files shipped by Pages, not unlisted development files. Verification establishes provenance and byte identity, not application correctness or host security.
