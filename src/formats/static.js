@@ -5,6 +5,7 @@ import {
   hexToBytes,
   utf8ToBytes,
 } from "../lib/bytes.js";
+import { MAX_TEXT_INPUT_CHARS } from "../intake-limits.js";
 
 export function isPsbtBytes(bytes) {
   return (
@@ -18,10 +19,12 @@ export function isPsbtBytes(bytes) {
   );
 }
 
-export function parseStatic(value) {
+export function parseStatic(value, { maxLength = MAX_TEXT_INPUT_CHARS } = {}) {
   if (typeof value !== "string") {
     throw new TypeError("static QR content must be a string");
   }
+  if (!Number.isInteger(maxLength) || maxLength < 0) throw new RangeError("static QR length limit must be a non-negative integer");
+  if (value.length > maxLength) throw new RangeError("Static QR content exceeds the input length limit");
 
   if (value.startsWith("cHNidP")) {
     const bytes = base64ToBytes(value);

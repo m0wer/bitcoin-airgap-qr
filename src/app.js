@@ -5,6 +5,7 @@ import { inspectPSBT } from "./bitcoin/psbt.js";
 import { bytesToBase64 } from "./lib/bytes.js";
 import { renderQr, CameraQrScanner, decodeQrImage } from "./qr/index.js";
 import { shouldResetCompletedScan } from "./scan-session.js";
+import { assertFileSize, MAX_BINARY_FILE_BYTES } from "./intake-limits.js";
 
 const $ = (id) => document.getElementById(id);
 const displayNetwork = $("display-network");
@@ -714,6 +715,7 @@ render.file.addEventListener("change", async () => {
   const file = render.file.files?.[0];
   if (!file) return;
   try {
+    assertFileSize(file, MAX_BINARY_FILE_BYTES, "PSBT file");
     const bytes = new Uint8Array(await file.arrayBuffer());
     setRenderBytes(bytes, "binary", file.name);
     render.input.value = "";

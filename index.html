@@ -38,7 +38,7 @@
           <section class="tool" aria-labelledby="render-input-heading">
             <div class="tool-heading"><h2 id="render-input-heading">Payload</h2><button id="render-clear" type="button" class="quiet">Clear</button></div>
             <label for="render-input">PSBT Base64 or hex, or text for a static QR</label>
-            <textarea id="render-input" rows="9" spellcheck="false" autocomplete="off"></textarea>
+            <textarea id="render-input" rows="9" maxlength="33554432" spellcheck="false" autocomplete="off"></textarea>
             <div class="input-row">
               <label class="file-button" for="render-file">Import .psbt<input id="render-file" type="file" accept=".psbt,application/octet-stream"></label>
               <span id="render-input-status" class="status" aria-live="polite">No payload loaded</span>
@@ -95,7 +95,7 @@
               <label>Camera <select id="camera-select" disabled><option value="">Start camera to select</option></select></label>
               <button id="camera-start" type="button" class="primary">Start camera</button>
               <button id="camera-stop" type="button" disabled>Stop</button>
-              <label class="file-button" for="scan-image">Import image<input id="scan-image" type="file" accept="image/*"></label>
+              <label class="file-button" for="scan-image">Import image<input id="scan-image" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp"></label>
             </div>
           </section>
 

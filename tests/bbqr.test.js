@@ -15,6 +15,7 @@ test("static format parsing and rendering round-trip", () => {
   assert.equal(parseStatic("scan this").format, "text");
   assert.throws(() => parseStatic("cHNidP0="));
   assert.throws(() => parseStatic("ABC"));
+  assert.throws(() => parseStatic("12345", { maxLength: 4 }), /input length limit/);
 });
 
 test("BBQR authoritative single and multipart H and Base32 vectors", () => {

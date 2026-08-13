@@ -98,3 +98,34 @@ test("browser-only APIs import safely in Node", async () => {
   assert.equal(await decodeQrImage(null).catch((error) => error instanceof TypeError), true);
   scanner.destroy();
 });
+
+test("still-image decoding rejects oversized geometry before detector or canvas allocation", async () => {
+  const originalDocument = globalThis.document;
+  const originalCreateImageBitmap = globalThis.createImageBitmap;
+  const originalBarcodeDetector = globalThis.BarcodeDetector;
+  let canvasCreated = false;
+  let detectorCalled = false;
+  globalThis.document = { createElement: () => { canvasCreated = true; return {}; } };
+  globalThis.createImageBitmap = async () => { throw new Error("bitmap allocation must not occur"); };
+  globalThis.BarcodeDetector = class {
+    static async getSupportedFormats() { return ["qr_code"]; }
+    async detect() { detectorCalled = true; return []; }
+  };
+
+  try {
+    const png = new Uint8Array(24);
+    png.set([137, 80, 78, 71, 13, 10, 26, 10]);
+    new DataView(png.buffer).setUint32(16, 6000);
+    new DataView(png.buffer).setUint32(20, 5000);
+    await assert.rejects(() => decodeQrImage(new Blob([png], { type: "image/png" })), /pixel.*limit/);
+    assert.equal(detectorCalled, false);
+    assert.equal(canvasCreated, false);
+  } finally {
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+    if (originalCreateImageBitmap === undefined) delete globalThis.createImageBitmap;
+    else globalThis.createImageBitmap = originalCreateImageBitmap;
+    if (originalBarcodeDetector === undefined) delete globalThis.BarcodeDetector;
+    else globalThis.BarcodeDetector = originalBarcodeDetector;
+  }
+});

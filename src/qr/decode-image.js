@@ -1,4 +1,11 @@
 import { createNativeQrDetector, decodeImageData } from "./scanner.js";
+import {
+  assertFileSize,
+  assertImageDimensions,
+  imageDimensionsFromBytes,
+  MAX_IMAGE_FILE_BYTES,
+  MAX_IMAGE_HEADER_BYTES,
+} from "../intake-limits.js";
 
 function imageDimensions(image) {
   return [image.naturalWidth || image.videoWidth || image.width, image.naturalHeight || image.videoHeight || image.height];
@@ -27,20 +34,24 @@ export async function decodeQrImage(source) {
   if (!source) throw new TypeError("An image source is required");
   if (!globalThis.document) throw new Error("Still-image QR decoding requires a browser document");
 
-  const detector = await createNativeQrDetector();
-  if (detector) {
-    try {
-      const results = await detector.detect(source);
-      if (results[0]) return nativeResult(results[0]);
-    } catch {
-      // Use the local fallback when a browser rejects this source type.
-    }
-  }
-
   let image = source;
   let bitmap;
   if (typeof Blob !== "undefined" && source instanceof Blob) {
+    assertFileSize(source, MAX_IMAGE_FILE_BYTES, "Image file");
+    const header = new Uint8Array(await source.slice(0, MAX_IMAGE_HEADER_BYTES).arrayBuffer());
+    const dimensions = imageDimensionsFromBytes(header);
+    if (!dimensions) throw new Error("Image must be a supported PNG, JPEG, GIF, WebP, or BMP file with dimensions in its header");
+    assertImageDimensions(...dimensions);
     if (typeof globalThis.createImageBitmap !== "function") {
+      const detector = await createNativeQrDetector();
+      if (detector) {
+        try {
+          const results = await detector.detect(source);
+          if (results[0]) return nativeResult(results[0]);
+        } catch {
+          // Report the unavailable fallback below.
+        }
+      }
       throw new Error("This browser cannot decode imported images without BarcodeDetector support");
     }
     bitmap = await globalThis.createImageBitmap(source);
@@ -51,8 +62,15 @@ export async function decodeQrImage(source) {
 
   try {
     const [width, height] = imageDimensions(image);
-    if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
-      throw new TypeError("Image source must have non-zero dimensions");
+    assertImageDimensions(width, height);
+    const detector = await createNativeQrDetector();
+    if (detector) {
+      try {
+        const results = await detector.detect(image);
+        if (results[0]) return nativeResult(results[0]);
+      } catch {
+        // Use the local fallback when a browser rejects this source type.
+      }
     }
     const canvas = globalThis.document.createElement("canvas");
     canvas.width = width;

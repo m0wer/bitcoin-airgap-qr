@@ -18,7 +18,7 @@ npm run serve
 
 Open `http://localhost:4173`. The Render view accepts pasted Base64 or hex PSBTs, text for a static QR, or an imported `.psbt` file. Choose Static, UR2, or BBQR, then generate and cycle the frames. The Scan view reconstructs a static, UR2, or BBQR payload from the camera or a locally selected image and makes received PSBTs available for inspection and download. It is a no-wallet workflow: no wallet connection, key storage, signing, or broadcast occurs.
 
-Camera access requires HTTPS or `localhost` and a browser that provides `getUserMedia`. Current evergreen browsers are supported. Where available, the native `BarcodeDetector` is used; otherwise bundled `jsQR` decodes camera frames and images. Compressed BBQR `Z` decoding also requires `DecompressionStream`, so it may be unavailable in older browsers.
+Camera access requires HTTPS or `localhost` and a browser that provides `getUserMedia`. Current evergreen browsers are supported. Where available, the native `BarcodeDetector` is used; otherwise bundled `jsQR` decodes camera frames and imported PNG, JPEG, GIF, WebP, or BMP images. Compressed BBQR `Z` decoding also requires `DecompressionStream`, so it may be unavailable in older browsers.
 
 ## Privacy and Limitations
 
@@ -46,7 +46,7 @@ No package installation is required. Run the test suite with:
 npm test
 ```
 
-GitHub Pages deploys the static application from pushes to `main` or a manual workflow dispatch. The deployment workflow runs `npm test`, then publishes only `index.html`, `styles.css`, `src`, `LICENSE`, and `THIRD_PARTY_NOTICES.md`; it does not install dependencies or create a bundle.
+GitHub Pages deploys the static application from pushes to `main` or a manual workflow dispatch. The deployment workflow runs `npm test`, then publishes only `index.html`, `styles.css`, `src`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, and a generated `SHA256SUMS`; it does not install dependencies or create a bundle. Actions are pinned to immutable commits, and the hash manifest receives a GitHub artifact attestation before deployment. See [SECURITY.md](SECURITY.md) for signed-release and deployment verification commands.
 
 ## Attribution
 
